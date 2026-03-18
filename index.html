@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SplitShift — 3D Split-Screen Racer</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:ital,wght@0,700;0,900;1,900&display=swap" rel="stylesheet">
+
+    <style>
+        /* —— Reset ——————————————————————————————————————— */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background: #050505;
+            font-family: 'Inter', sans-serif;
+            color: #f0f0f0;
+            user-select: none;
+        }
+        #game-canvas { display: block; width: 100%; height: 100%; }
+
+        /* —— Utility ————————————————————————————————————— */
+        .hidden { display: none !important; opacity: 0; pointer-events: none; }
+
+        /* —— MENU overlay ——————————————————————————————— */
+        #menu-particles { position: fixed; inset: 0; z-index: 95; pointer-events: none; opacity: 0.6; }
+
+        .hud-corner {
+            position: fixed; width: 40px; height: 40px; border: 2px solid rgba(255,255,255,0.15); 
+            z-index: 105; pointer-events: none; transition: all 0.5s ease;
+        }
+        .top-left { top: 20px; left: 20px; border-right: none; border-bottom: none; }
+        .top-right { top: 20px; right: 20px; border-left: none; border-bottom: none; }
+        .bottom-left { bottom: 20px; left: 20px; border-right: none; border-top: none; }
+        .bottom-right { bottom: 20px; right: 20px; border-left: none; border-top: none; }
+
+        #menu {
+            position: fixed; inset: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            /* Transparent dark carbon vibe for 3D background */
+            background: linear-gradient(135deg, rgba(8,8,8,0.7) 0%, rgba(20,20,20,0.5) 100%),
+                        repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.01) 10px, rgba(255,255,255,0.02) 20px);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            transition: opacity 0.4s ease;
+        }
+        .menu-screen {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            width: 100%;
+            animation: fadeIn 0.4s ease forwards;
+        }
+        #menu h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 900;
+            font-style: italic;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: -2px;
+            margin-bottom: 0px;
+            text-shadow: 4px 4px 0px #e60000;
+            transform: skewX(-10deg);
+            animation: slideDown 0.6s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+        }
+        @keyframes slideDown {
+            from { transform: skewX(-10deg) translateY(-50px); opacity: 0; }
+            to   { transform: skewX(-10deg) translateY(0); opacity: 1; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        #menu p {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            color: #888;
+            margin-bottom: 3rem;
+            transform: skewX(-10deg);
+            animation: fadeIn 0.6s ease forwards;
+            animation-delay: 0.2s;
+            opacity: 0;
+        }
+        
+        /* —— Buttons ————————————————————————————————————— */
+        .btn-racing {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 1.4rem;
+            font-style: italic;
+            padding: 0.8em 3em;
+            background: #e60000;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            transform: skewX(-15deg);
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 4px 4px 0 rgba(0,0,0,0.5);
+            margin-bottom: 1rem;
+        }
+        .btn-racing::after {
+            content: ''; position: absolute; top:0; left:-100%; width:100%; height:100%;
+            background: rgba(255,255,255,0.2); transition: 0.3s;
+        }
+        .btn-racing:hover::after { left: 0; }
+        .btn-racing:hover {
+            background: #ff1a1a;
+            transform: skewX(-15deg) scale(1.05);
+            box-shadow: 6px 6px 0 rgba(0,0,0,0.6);
+        }
+        .btn-racing > span { display: inline-block; transform: skewX(15deg); } /* unskew text */
+
+        .btn-small {
+            font-size: 1rem;
+            padding: 0.6em 2em;
+            background: #333;
+            color: #ddd;
+        }
+        .btn-small:hover { background: #555; }
+
+        /* —— LOBBY CARDS ——————————————————————————————— */
+        .lobby {
+            display: flex; flex-direction: column; gap: 2rem;
+            margin-bottom: 3rem;
+            animation: slideUp 0.6s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to   { transform: translateY(0); opacity: 1; }
+        }
+        .lobby-section {
+            display: flex; flex-direction: column; align-items: center; gap: 0.8rem;
+        }
+        .lobby-row { display: flex; gap: 3rem; justify-content: center; }
+        
+        .section-label { 
+            font-family: 'Orbitron', sans-serif; 
+            font-size: 0.9rem; font-style: italic; 
+            color: #888; text-transform: uppercase; letter-spacing: 0.15em; 
+        }
+
+        .selection-grid { display: flex; gap: 0.5rem; justify-content: center; }
+        .selection-card {
+            background: rgba(255,255,255,0.03);
+            border: 2px solid rgba(255,255,255,0.08);
+            transform: skewX(-10deg);
+            padding: 0.8rem 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+            min-width: 150px;
+            position: relative;
+        }
+        .selection-card > div { transform: skewX(10deg); } /* unskew content */
+        .selection-card:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
+        
+        /* Active States */
+        #track-cards .selection-card.active,
+        #p2-cards .selection-card.active {
+            background: #e60000; border-color: #ff3333; color: #fff;
+            transform: skewX(-10deg) scale(1.05); z-index: 2;
+        }
+        #p1-cards .selection-card.active {
+            background: #0066ff; border-color: #3388ff; color: #fff;
+            transform: skewX(-10deg) scale(1.05); z-index: 2;
+        }
+
+        .card-title { font-family: 'Orbitron', sans-serif; font-size: 1.1rem; font-weight: 800; font-style: italic; margin-bottom: 0.5rem;}
+        .stat-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem; margin-bottom: 4px; font-weight: 600;}
+        .stat-bar { background: rgba(0,0,0,0.6); height: 4px; width: 60px; border-radius: 2px; overflow: hidden;}
+        .stat-fill { background: #fff; height: 100%; }
+        .active .stat-bar { background: rgba(0,0,0,0.3); }
+
+        /* —— SETTINGS ———————————————————————————————————— */
+        #settings {
+            position: fixed; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            background: rgba(10,10,12,0.95); z-index: 110;
+        }
+        .settings-panel {
+            background: #1a1a1a;
+            border-left: 4px solid #e60000;
+            padding: 3rem 4rem;
+            transform: skewX(-5deg);
+            box-shadow: 10px 10px 0 rgba(0,0,0,0.5);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .settings-panel::-webkit-scrollbar { width: 8px; }
+        .settings-panel::-webkit-scrollbar-track { background: #111; }
+        .settings-panel::-webkit-scrollbar-thumb { background: #444; }
+        .settings-panel > * { transform: skewX(5deg); }
+        .settings-panel h2 {
+            font-family: 'Orbitron', sans-serif; font-size: 2rem; font-style: italic;
+            color: #fff; text-transform: uppercase; margin-bottom: 2rem;
+        }
+        .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; font-weight: 600;}
+        .setting-row label { color: #aaa; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.9rem; margin-right: 2rem; }
+        .setting-input { background: #222; border: none; color: #fff; padding: 0.5em; font-family: 'Inter'; }
+        
+        .settings-tabs {
+            display: flex; gap: 1rem; margin-bottom: 2rem;
+            border-bottom: 2px solid #333; padding-bottom: 1rem;
+        }
+        .tab-btn {
+            background: none; border: none; color: #888;
+            font-family: 'Orbitron', sans-serif; font-size: 1.2rem;
+            text-transform: uppercase; cursor: pointer; transition: 0.2s;
+            transform: skewX(-10deg);
+            padding: 0.2em 0.5em;
+        }
+        .tab-btn:hover { color: #fff; }
+        .tab-btn.active { color: #e60000; text-shadow: 2px 2px 0 #500; font-weight: 800; }
+        
+        .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; }
+        .controls-col h3 { font-family: 'Orbitron', sans-serif; color: #fff; margin-bottom: 1.5rem; font-style: italic; }
+        .bind-btn {
+            background: #222; border: 1px solid #444; color: #00ff88;
+            padding: 0.4em 1em; font-family: 'Orbitron', sans-serif;
+            min-width: 100px; cursor: pointer; transform: skewX(-10deg);
+        }
+        .bind-btn:hover { background: #333; }
+        .bind-btn.listening { background: #e60000; color: #fff; border-color: #ff3333; animation: blinkFast 0.5s infinite; }
+        @keyframes blinkFast { 50% { opacity: 0.5; } }
+
+        /* —— COUNTDOWN ——————————————————————————————————— */
+        #countdown {
+            position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.4); z-index: 90;
+        }
+        #countdown-text {
+            font-family: 'Orbitron', sans-serif; font-size: 10rem; font-weight: 900; font-style: italic;
+            color: #fff; text-transform: uppercase; transform: skewX(-15deg);
+            text-shadow: 8px 8px 0px #e60000;
+        }
+        .countdown-pop { animation: pop 0.4s cubic-bezier(0.1, 0.9, 0.2, 1); }
+        @keyframes pop {
+            0%   { transform: skewX(-15deg) scale(2.5); opacity: 0; }
+            60%  { transform: skewX(-15deg) scale(0.9); opacity: 1; }
+            100% { transform: skewX(-15deg) scale(1);   opacity: 1; }
+        }
+
+        /* —— HUD ————————————————————————————————————————— */
+        .hud {
+            position: fixed; top: 20px; padding: 12px 24px;
+            background: rgba(15,15,15,0.85); backdrop-filter: blur(4px);
+            z-index: 50; display: flex; gap: 24px;
+            font-family: 'Orbitron', sans-serif; font-size: 1rem;
+            transform: skewX(-15deg);
+            box-shadow: 4px 4px 0 rgba(0,0,0,0.4);
+        }
+        .hud > div { transform: skewX(15deg); display: flex; flex-direction: column; }
+        #hud-p1 { left: -10px; padding-left: 30px; border-left: 6px solid #0066ff; }
+        #hud-p2 { right: -10px; padding-right: 30px; border-right: 6px solid #e60000; flex-direction: row-reverse; }
+        .hud-val { font-weight: 900; font-style: italic; }
+        .hud .hud-label { font-family: 'Inter', sans-serif; font-size: 0.65rem; color: #888; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+
+        /* —— MINIMAP ————————————————————————————————————— */
+        #minimap-container {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            width: 150px; height: 150px;
+            background: rgba(10,10,10,0.8);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            z-index: 60;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #minimap-canvas {
+            width: 140px; height: 140px; border-radius: 50%;
+        }
+
+        /* —— POWERUP FEEDBACK ——————————————————————————— */
+        .powerup-feedback {
+            position: fixed; top: 30%; transform: translateY(-50%);
+            font-family: 'Orbitron', sans-serif; font-weight: 900; font-style: italic; font-size: 3rem;
+            text-transform: uppercase; z-index: 80;
+            opacity: 0; pointer-events: none;
+        }
+        #feedback-p1 { left: 25%; transform: translate(-50%, -50%) skewX(-15deg); }
+        #feedback-p2 { right: 25%; transform: translate(50%, -50%) skewX(-15deg); }
+
+        .feedback-anim { animation: flyUpFade 1s cubic-bezier(0.1, 0.9, 0.2, 1) forwards; }
+        @keyframes flyUpFade {
+            0%   { transform: translate(-50%, -20%) skewX(-15deg) scale(0.5); opacity: 0; }
+            20%  { transform: translate(-50%, -50%) skewX(-15deg) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -80%) skewX(-15deg) scale(1); opacity: 0; }
+        }
+        /* P2 specific animation (because it uses translate(50%)) */
+        .feedback-anim-p2 { animation: flyUpFadeP2 1s cubic-bezier(0.1, 0.9, 0.2, 1) forwards; }
+        @keyframes flyUpFadeP2 {
+            0%   { transform: translate(50%, -20%) skewX(-15deg) scale(0.5); opacity: 0; }
+            20%  { transform: translate(50%, -50%) skewX(-15deg) scale(1.2); opacity: 1; }
+            100% { transform: translate(50%, -80%) skewX(-15deg) scale(1); opacity: 0; }
+        }
+
+
+        /* —— POST-RACE ——————————————————————————————————— */
+        #post-race {
+            position: fixed; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            background: rgba(5,5,5,0.95); z-index: 100;
+        }
+        .winner-text {
+            font-family: 'Orbitron', sans-serif; font-size: 4rem; font-weight: 900; font-style: italic;
+            color: #fff; text-transform: uppercase; transform: skewX(-15deg);
+            text-shadow: 6px 6px 0px #e60000; margin-bottom: 3rem;
+            animation: slideDown 0.6s forwards;
+        }
+        .race-details { display: flex; gap: 4rem; margin-bottom: 3rem; }
+        .player-result {
+            text-align: center; padding: 2rem 3rem;
+            background: #1a1a1a; transform: skewX(-10deg);
+            box-shadow: 6px 6px 0 rgba(0,0,0,0.5);
+        }
+        .player-result > * { transform: skewX(10deg); }
+        .player-result h3 { font-family: 'Orbitron', sans-serif; font-size: 1.5rem; font-style: italic; margin-bottom: 1rem; }
+        .player-result p { font-size: 1rem; color: #bbb; margin: 0.4rem 0; font-weight: 600; }
+
+        /* —— Controls hint ————————————————————————————————— */
+        .controls-hint {
+            margin-top: 2rem; font-size: 0.8rem; font-weight: 600; color: #666;
+            text-align: center; letter-spacing: 0.05em;
+        }
+    </style>
+
+    <!-- Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three":              "https://esm.sh/three@0.162.0",
+            "three/addons/":      "https://esm.sh/three@0.162.0/examples/jsm/",
+            "cannon-es":          "https://esm.sh/cannon-es@0.20.0"
+        }
+    }
+    </script>
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+    <canvas id="menu-particles"></canvas>
+    
+    <div class="hud-corner top-left"></div>
+    <div class="hud-corner top-right"></div>
+    <div class="hud-corner bottom-left"></div>
+    <div class="hud-corner bottom-right"></div>
+
+    <!-- —— MENU ——————————————————————————————————————————— -->
+    <div id="menu">
+        <!-- Main Title Screen -->
+        <div id="screen-title" class="menu-screen" style="align-items: flex-start; padding-left: 10%; width: 100%; height: 100%; justify-content: center;">
+            <h1 style="text-align: left; margin-left: 20px;">SplitShift</h1>
+            <p style="text-align: left; margin-bottom: 4rem; margin-left: 30px;">Pro Series</p>
+            
+            <div style="display: flex; flex-direction: column; gap: 1.5rem; width: 450px; margin-left: 40px;">
+                <button id="btn-play" class="btn-racing" style="text-align: left; padding-left: 2rem; font-size: 1.8rem; padding-top: 1rem; padding-bottom: 1rem;"><span>Local Multiplayer</span></button>
+                <button id="btn-online" class="btn-racing" style="background:rgba(255,255,255,0.02); color:#555; box-shadow:none; border:2px solid #333; text-align: left; padding-left: 2rem; cursor:not-allowed;" disabled><span>Online (Locked)</span></button>
+                <button id="btn-time-trial" class="btn-racing" style="background:rgba(255,255,255,0.02); color:#555; box-shadow:none; border:2px solid #333; text-align: left; padding-left: 2rem; cursor:not-allowed;" disabled><span>Time Trial (Locked)</span></button>
+                <button id="btn-garage" class="btn-racing" style="background:rgba(255,255,255,0.02); color:#555; box-shadow:none; border:2px solid #333; text-align: left; padding-left: 2rem; cursor:not-allowed;" disabled><span>Garage (Locked)</span></button>
+                <button id="btn-settings" class="btn-racing" style="background:#222; text-align: left; padding-left: 2rem; margin-top: 1.5rem;"><span>Settings</span></button>
+                <button id="btn-credits" class="btn-racing" style="background:#222; text-align: left; padding-left: 2rem;"><span>Credits</span></button>
+            </div>
+            
+            <div class="controls-hint" style="margin-top: 3rem; margin-left: 40px; text-align: left;">
+                Check Settings to configure your keybinds.
+            </div>
+        </div>
+
+        <!-- Hidden inputs maintain API contract with main.js -->
+        <input type="hidden" id="select-track" value="oval">
+        <input type="hidden" id="select-p1-car" value="balanced">
+        <input type="hidden" id="select-p2-car" value="balanced">
+
+        <!-- Track Selection Screen -->
+        <div id="screen-track" class="menu-screen hidden">
+            <div style="display:flex; align-items:center; gap: 4rem; width: 80%; max-width: 900px; justify-content:center;">
+                <!-- Track List -->
+                <div class="lobby-section" style="flex:1;">
+                    <div class="section-label" style="margin-bottom: 2rem;">Select Circuit</div>
+                    <div class="selection-grid" id="track-cards" style="flex-direction:column; gap:1.5rem; width:100%;">
+                        <div class="selection-card active" data-target="select-track" data-value="oval">
+                            <div><div class="card-title">Classic Oval</div><span style="font-size:0.75rem; color:#aaa">High-speed loop</span></div>
+                        </div>
+                        <div class="selection-card" data-target="select-track" data-value="monza">
+                            <div><div class="card-title">Monza Loop</div><span style="font-size:0.75rem; color:#aaa">Heavy braking zones</span></div>
+                        </div>
+                        <div class="selection-card" data-target="select-track" data-value="silverstone">
+                            <div><div class="card-title">Silverstone</div><span style="font-size:0.75rem; color:#aaa">Technical corners</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div style="flex:1; display:flex; justify-content:center; align-items:center; flex-direction:column;">
+                    <div class="section-label" style="margin-bottom: 1rem; color:#888;">Track Layout</div>
+                    <canvas id="track-preview-canvas" width="300" height="300" style="background:rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.05); border-radius: 50%; box-shadow: 0 10px 40px rgba(0,0,0,0.7);"></canvas>
+                </div>
+            </div>
+            
+            <div style="display:flex; gap:1rem; margin-top:3rem;">
+                <button id="btn-track-back" class="btn-racing btn-small" style="background:#333;"><span>Back</span></button>
+                <button id="btn-track-next" class="btn-racing"><span>Next</span></button>
+            </div>
+        </div>
+
+        <!-- Vehicle Selection Screen -->
+        <div id="screen-vehicles" class="menu-screen hidden">
+            <div style="display:flex; align-items:flex-start; justify-content:center; gap: 4rem; width: 100%; max-width: 1200px;">
+                
+                <!-- P1 Canvas Preview -->
+                <div style="display:flex; flex-direction:column; align-items:center;">
+                    <div class="section-label" style="margin-bottom: 0.5rem; color:#888;">P1 Diagnostic</div>
+                    <canvas id="p1-preview-canvas" width="220" height="380" style="background:rgba(0,0,0,0.6); border: 2px solid rgba(0,102,255,0.2); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,102,255,0.15);"></canvas>
+                </div>
+
+                <!-- Central Cards -->
+                <div class="lobby-row" style="gap: 2rem;">
+                    <!-- P1 -->
+                    <div class="lobby-section">
+                        <div class="section-label" style="color: #0066ff;">Player 1 (Blue)</div>
+                        <div class="selection-grid" id="p1-cards" style="flex-direction:column;">
+                            <!-- Card 1 -->
+                            <div class="selection-card active" data-target="select-p1-car" data-value="balanced">
+                                <div><div class="card-title">Sports Car</div><span style="font-size:0.75rem; color:#aaa">All-rounder</span></div>
+                            </div>
+                            <!-- Card 2 -->
+                            <div class="selection-card" data-target="select-p1-car" data-value="speedster">
+                                <div><div class="card-title">F1 Car</div><span style="font-size:0.75rem; color:#aaa">High speed, low grip</span></div>
+                            </div>
+                            <!-- Card 3 -->
+                            <div class="selection-card" data-target="select-p1-car" data-value="heavyweight">
+                                <div><div class="card-title">Racing Truck</div><span style="font-size:0.75rem; color:#aaa">Heavy and stable</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- P2 -->
+                    <div class="lobby-section">
+                        <div class="section-label" style="color: #e60000;">Player 2 (Red)</div>
+                        <div class="selection-grid" id="p2-cards" style="flex-direction:column;">
+                            <div class="selection-card active" data-target="select-p2-car" data-value="balanced">
+                                <div><div class="card-title">Sports Car</div><span style="font-size:0.75rem; color:#aaa">All-rounder</span></div>
+                            </div>
+                            <div class="selection-card" data-target="select-p2-car" data-value="speedster">
+                                <div><div class="card-title">F1 Car</div><span style="font-size:0.75rem; color:#aaa">High speed, low grip</span></div>
+                            </div>
+                            <div class="selection-card" data-target="select-p2-car" data-value="heavyweight">
+                                <div><div class="card-title">Racing Truck</div><span style="font-size:0.75rem; color:#aaa">Heavy and stable</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- P2 Canvas Preview -->
+                <div style="display:flex; flex-direction:column; align-items:center;">
+                    <div class="section-label" style="margin-bottom: 0.5rem; color:#888;">P2 Diagnostic</div>
+                    <canvas id="p2-preview-canvas" width="220" height="380" style="background:rgba(0,0,0,0.6); border: 2px solid rgba(230,0,0,0.2); border-radius: 12px; box-shadow: 0 10px 30px rgba(230,0,0,0.15);"></canvas>
+                </div>
+
+            </div>
+            <div style="display:flex; gap:1rem; margin-top:1rem;">
+                <button id="btn-vehicles-back" class="btn-racing btn-small" style="background:#333;"><span>Back</span></button>
+                <button id="btn-start" class="btn-racing"><span>Start Race</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- —— SETTINGS ——————————————————————————————————————— -->
+    <div id="settings" class="hidden">
+        <div class="settings-panel">
+            <h2><div>Settings</div></h2>
+            
+            <div class="settings-tabs">
+                <button class="tab-btn active" data-tab="tab-graphics">Graphics</button>
+                <button class="tab-btn" data-tab="tab-display">Audio</button>
+                <button class="tab-btn" data-tab="tab-controls">Controls</button>
+            </div>
+
+            <div id="tab-graphics" class="tab-content">
+                <div class="setting-row">
+                    <label>Graphics Quality</label>
+                    <select id="setting-gfx" class="setting-input">
+                        <option value="high">High (Shadows)</option>
+                        <option value="low">Low (Fast)</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <label>Show Particles</label>
+                    <input type="checkbox" id="setting-ptcl" checked>
+                </div>
+            </div>
+
+            <div id="tab-display" class="tab-content hidden">
+                <div class="setting-row">
+                    <label>Master Volume</label>
+                    <input type="range" id="setting-vol" min="0" max="100" value="70">
+                </div>
+            </div>
+
+            <div id="tab-controls" class="tab-content hidden">
+                <div class="controls-grid">
+                    <div class="controls-col">
+                        <h3 style="color:#0066ff">Player 1</h3>
+                        <div class="setting-row"><label>Accelerate</label><button class="bind-btn" data-player="0" data-action="forward">W</button></div>
+                        <div class="setting-row"><label>Brake / Reverse</label><button class="bind-btn" data-player="0" data-action="backward">S</button></div>
+                        <div class="setting-row"><label>Steer Left</label><button class="bind-btn" data-player="0" data-action="left">A</button></div>
+                        <div class="setting-row"><label>Steer Right</label><button class="bind-btn" data-player="0" data-action="right">D</button></div>
+                        <div class="setting-row"><label>Boost</label><button class="bind-btn" data-player="0" data-action="boost">Shift</button></div>
+                        <div class="setting-row"><label>Drift</label><button class="bind-btn" data-player="0" data-action="handbrake">Space</button></div>
+                        <div class="setting-row"><label>Respawn</label><button class="bind-btn" data-player="0" data-action="respawn">R</button></div>
+                    </div>
+                    <div class="controls-col">
+                        <h3 style="color:#e60000">Player 2</h3>
+                        <div class="setting-row"><label>Accelerate</label><button class="bind-btn" data-player="1" data-action="forward">Up</button></div>
+                        <div class="setting-row"><label>Brake / Reverse</label><button class="bind-btn" data-player="1" data-action="backward">Down</button></div>
+                        <div class="setting-row"><label>Steer Left</label><button class="bind-btn" data-player="1" data-action="left">Left</button></div>
+                        <div class="setting-row"><label>Steer Right</label><button class="bind-btn" data-player="1" data-action="right">Right</button></div>
+                        <div class="setting-row"><label>Boost</label><button class="bind-btn" data-player="1" data-action="boost">Enter</button></div>
+                        <div class="setting-row"><label>Drift</label><button class="bind-btn" data-player="1" data-action="handbrake">Shift</button></div>
+                        <div class="setting-row"><label>Respawn</label><button class="bind-btn" data-player="1" data-action="respawn">Back</button></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align: right; margin-top: 2rem;">
+                <button id="btn-settings-close" class="btn-racing btn-small"><span>Back</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- —— COUNTDOWN —————————————————————————————————————— -->
+    <div id="countdown" class="hidden">
+        <span id="countdown-text">3</span>
+    </div>
+
+    <!-- —— HUD (one per player) ——————————————————————————— -->
+    <div id="hud-p1" class="hud hidden">
+        <div><span class="hud-label">SPEED</span><span class="hud-speed hud-val">0 km/h</span></div>
+        <div><span class="hud-label">BOOST</span><div style="background:rgba(0,0,0,0.6);width:80px;height:12px;margin-top:2px;"><div class="hud-boost-bar" style="background:#00ff88;width:100%;height:100%;transition:width 0.1s linear, background-color 0.2s"></div></div></div>
+        <div><span class="hud-label">LAP</span><span class="hud-lap hud-val">Lap 1/3</span></div>
+        <div><span class="hud-label">TIME</span><span class="hud-time hud-val">0:00.00</span></div>
+        <div class="hud-wrong-way hidden" style="color:red;font-size:24px;font-weight:bold;margin-top:10px;text-align:center;text-shadow:2px 2px 0 #000;animation:blink 0.5s infinite;">WRONG WAY</div>
+    </div>
+    <div id="hud-p2" class="hud hidden">
+        <div><span class="hud-label">SPEED</span><span class="hud-speed hud-val">0 km/h</span></div>
+        <div><span class="hud-label">BOOST</span><div style="background:rgba(0,0,0,0.6);width:80px;height:12px;margin-top:2px;"><div class="hud-boost-bar" style="background:#00ff88;width:100%;height:100%;transition:width 0.1s linear, background-color 0.2s"></div></div></div>
+        <div><span class="hud-label">LAP</span><span class="hud-lap hud-val">Lap 1/3</span></div>
+        <div><span class="hud-label">TIME</span><span class="hud-time hud-val">0:00.00</span></div>
+        <div class="hud-wrong-way hidden" style="color:red;font-size:24px;font-weight:bold;margin-top:10px;text-align:center;text-shadow:2px 2px 0 #000;animation:blink 0.5s infinite;">WRONG WAY</div>
+    </div>
+
+    <!-- —— MINIMAP ———————————————————————————————————————— -->
+    <div id="minimap-container" class="hidden">
+        <canvas id="minimap-canvas" width="140" height="140"></canvas>
+    </div>
+
+    <!-- —— POWERUP FEEDBACK ———————————————————————————— -->
+    <div id="feedback-p1" class="powerup-feedback"></div>
+    <div id="feedback-p2" class="powerup-feedback"></div>
+
+    <!-- —— POST-RACE —————————————————————————————————————— -->
+    <div id="post-race" class="hidden">
+        <div class="winner-text"><div>Player 1 Wins!</div></div>
+        <div class="race-details"></div>
+        <div style="display:flex; justify-content:center; gap:20px; align-items:center;">
+            <button id="btn-again" class="btn-racing"><span>Play Again</span></button>
+            <button id="btn-main-menu-post" class="btn-racing"><span>Main Menu</span></button>
+        </div>
+    </div>
+    
+    <!-- —— PAUSE MENU —————————————————————————————————————— -->
+    <div id="pause-menu" class="hidden" style="position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:9000;display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;font-family:sans-serif;">
+        <h1 style="font-size: 60px; margin-bottom: 40px; text-shadow: 4px 4px 0px #000;">PAUSED</h1>
+        <div style="display:flex; flex-direction:column; gap:20px; align-items:center;">
+            <button id="btn-resume" class="btn-racing"><span>Resume Race</span></button>
+            <button id="btn-restart-pause" class="btn-racing" style="background: linear-gradient(#f00, #a00); box-shadow: 0 6px 0 #600;"><span>Restart Race</span></button>
+            <button id="btn-main-menu-pause" class="btn-racing"><span>Main Menu</span></button>
+        </div>
+    </div>
+
+    <!-- Entry point -->
+    <script type="module" src="main.js"></script>
+</body>
+</html>

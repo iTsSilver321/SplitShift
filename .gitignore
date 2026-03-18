@@ -1,0 +1,15 @@
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+dist/
+build/
+.env
+.gemini/
+brain/
+PRD.md
+task.md
+walkthrough.md
+implementation_plan.md
