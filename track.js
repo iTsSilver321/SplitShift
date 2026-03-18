@@ -11,6 +11,9 @@ import * as CANNON from 'cannon-es';
 const TRACK_LAYOUTS = {
     'oval': {
         name: 'Classic Oval',
+        subtitle: 'High-speed loop',
+        accent: '#5ca8ff',
+        heroCorner: 'Thunder Bend',
         points: [
             new THREE.Vector3(0, 0, 60),
             new THREE.Vector3(40, 0, 50),
@@ -26,6 +29,9 @@ const TRACK_LAYOUTS = {
     },
     'monza': {
         name: 'Monza Loop',
+        subtitle: 'Heavy braking zones',
+        accent: '#ff874a',
+        heroCorner: 'Parabolica Dive',
         points: [
             new THREE.Vector3(0, 0, 80), // start/finish
             new THREE.Vector3(-20, 0, 80), // rettifilo
@@ -42,6 +48,9 @@ const TRACK_LAYOUTS = {
     },
     'silverstone': {
         name: 'Silverstone Draft',
+        subtitle: 'Technical corners',
+        accent: '#b67dff',
+        heroCorner: 'Maggotts Complex',
         points: [
             new THREE.Vector3(0, 0, 60), // Start/Copse
             new THREE.Vector3(-20, 0, 40), // Maggotts
@@ -153,12 +162,12 @@ function createTrack(scene, world, trackId = 'oval') {
     const startDirection = spline.getTangentAt(0).normalize();
 
     // —— Start/finish visual line ——————————————————————————
-    addStartLine(trackGroup, spline);
+    addStartLine(trackGroup, spline, trackConfig);
 
     // —— Scenery elements ———————————————————————————————————
-    addScenery(trackGroup, spline);
+    addScenery(trackGroup, spline, trackConfig);
 
-    return { spline, startPosition, startDirection, trackGroup, trackBodies };
+    return { spline, startPosition, startDirection, trackGroup, trackBodies, trackConfig };
 }
 
 // —— Helpers ———————————————————————————————————————————————
@@ -427,7 +436,7 @@ function geoToTrimesh(geo) {
 }
 
 /** Paint a start/finish line on the track. */
-function addStartLine(trackGroup, spline) {
+function addStartLine(trackGroup, spline, trackConfig) {
     const p = spline.getPointAt(0);
     const t = spline.getTangentAt(0).normalize();
     const up = new THREE.Vector3(0, 1, 0);
@@ -455,10 +464,24 @@ function addStartLine(trackGroup, spline) {
 
     mesh.receiveShadow = true;
     trackGroup.add(mesh);
+
+    const banner = new THREE.Mesh(
+        new THREE.BoxGeometry(ROAD_WIDTH * 0.65, 1.4, 0.4),
+        new THREE.MeshStandardMaterial({
+            color: new THREE.Color(trackConfig?.accent || '#e60000'),
+            emissive: new THREE.Color(trackConfig?.accent || '#e60000'),
+            emissiveIntensity: 0.35,
+            metalness: 0.25,
+            roughness: 0.4,
+        }),
+    );
+    banner.position.copy(p).add(new THREE.Vector3(0, 6.2, 0));
+    banner.quaternion.copy(q);
+    trackGroup.add(banner);
 }
 
 /** Add scenery elements around the track */
-function addScenery(trackGroup, spline) {
+function addScenery(trackGroup, spline, trackConfig) {
     // Trees
     const trunkGeo = new THREE.CylinderGeometry(0.5, 0.5, 2, 8);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x553311, roughness: 1.0 });
@@ -466,7 +489,8 @@ function addScenery(trackGroup, spline) {
     const leavesMat = new THREE.MeshStandardMaterial({ color: 0x22aa44, flatShading: true, roughness: 0.8 });
 
     // Neon arches
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x00ccff, emissive: 0x00ccff, emissiveIntensity: 0.8 });
+    const accent = new THREE.Color(trackConfig?.accent || '#00ccff');
+    const archMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.8 });
     const archGeo = new THREE.TorusGeometry(ROAD_WIDTH * 0.8, 0.4, 8, 24, Math.PI);
 
     // Track light poles

@@ -96,7 +96,13 @@ function createParticleSystem(scene, color = 0x555555) {
         material.color.set(isBoosting ? 0xff8800 : color);
     }
 
-    return { update };
+    function destroy() {
+        scene.remove(points);
+        geometry.dispose();
+        material.dispose();
+    }
+
+    return { update, destroy };
 }
 
 export { createParticleSystem };

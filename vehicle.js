@@ -8,36 +8,146 @@ import * as CANNON from 'cannon-es';
 
 // —— Car Profiles ——————————————————————————————————————————
 const CAR_PROFILES = {
-    'balanced': {
-        name: 'Sports Car',
+    starter: {
+        id: 'starter',
+        name: 'Street Scout',
+        title: 'Street Scout',
         type: 'sports',
+        class: 'D',
+        tier: 1,
+        price: 0,
+        careerAvailability: 'rookie',
+        showroomArt: 'pulse',
+        badge: 'D1',
+        signatureTrait: 'Forgiving grip and low running cost',
+        shortDescription: 'Starter coupe built for the first league climb.',
+        mass: 168,
+        maxForce: 760,
+        boostMultiplier: 1.18,
+        suspensionStiffness: 24,
+        width: 1.58, height: 0.56, length: 3.2,
+        cabinScale: [0.68, 0.66, 0.42], cabinPos: [0, 0.5, -0.15],
+    },
+    balanced: {
+        id: 'balanced',
+        name: 'Apex GT',
+        title: 'Apex GT',
+        type: 'sports',
+        class: 'C',
+        tier: 2,
+        price: 1200,
+        careerAvailability: 'rookie',
+        showroomArt: 'precision',
+        badge: 'C2',
+        signatureTrait: 'All-rounder with premium boost recovery',
+        shortDescription: 'The benchmark car for smooth, confident laps.',
         mass: 150,
         maxForce: 1000,
         boostMultiplier: 1.4,
         suspensionStiffness: 30,
         width: 1.6, height: 0.5, length: 3.4,
-        cabinScale: [0.7, 0.6, 0.4], cabinPos: [0, 0.5, -0.2]
+        cabinScale: [0.7, 0.6, 0.4], cabinPos: [0, 0.5, -0.2],
     },
-    'speedster': {
-        name: 'F1 Car',
-        type: 'f1',
-        mass: 120,
-        maxForce: 1250,
-        boostMultiplier: 1.6,
-        suspensionStiffness: 45,
-        width: 1.6, height: 0.35, length: 4.0,
-        cabinScale: [0.4, 0.5, 0.25], cabinPos: [0, 0.4, -0.2]
+    drifter: {
+        id: 'drifter',
+        name: 'Slidewire R',
+        title: 'Slidewire R',
+        type: 'sports',
+        class: 'B',
+        tier: 3,
+        price: 2100,
+        careerAvailability: 'club',
+        showroomArt: 'drift',
+        badge: 'B3',
+        signatureTrait: 'Loose rear end and long boost window',
+        shortDescription: 'Tail-happy coupe made for stylish angle and recovery.',
+        mass: 142,
+        maxForce: 1080,
+        boostMultiplier: 1.52,
+        suspensionStiffness: 34,
+        width: 1.62, height: 0.48, length: 3.5,
+        cabinScale: [0.66, 0.58, 0.38], cabinPos: [0, 0.48, -0.12],
     },
-    'heavyweight': {
-        name: 'Racing Truck',
+    heavyweight: {
+        id: 'heavyweight',
+        name: 'Titan Hauler',
+        title: 'Titan Hauler',
         type: 'truck',
+        class: 'B',
+        tier: 3,
+        price: 2600,
+        careerAvailability: 'club',
+        showroomArt: 'impact',
+        badge: 'B3',
+        signatureTrait: 'Crushes contact and stays planted',
+        shortDescription: 'A heavy race truck with brutal launch and stability.',
         mass: 250,
         maxForce: 1600,
         boostMultiplier: 1.25,
         suspensionStiffness: 22,
         width: 1.8, height: 1.0, length: 4.0,
-        cabinScale: [0.9, 0.6, 0.3], cabinPos: [0, 0.6, 0.6]
-    }
+        cabinScale: [0.9, 0.6, 0.3], cabinPos: [0, 0.6, 0.6],
+    },
+    speedster: {
+        id: 'speedster',
+        name: 'Tempest F1',
+        title: 'Tempest F1',
+        type: 'f1',
+        class: 'A',
+        tier: 4,
+        price: 4200,
+        careerAvailability: 'pro',
+        showroomArt: 'velocity',
+        badge: 'A4',
+        signatureTrait: 'Max pace on clean straights, punishing in traffic',
+        shortDescription: 'Open-wheel missile built for fearless commitment.',
+        mass: 120,
+        maxForce: 1250,
+        boostMultiplier: 1.6,
+        suspensionStiffness: 45,
+        width: 1.6, height: 0.35, length: 4.0,
+        cabinScale: [0.4, 0.5, 0.25], cabinPos: [0, 0.4, -0.2],
+    },
+    interceptor: {
+        id: 'interceptor',
+        name: 'Interceptor XR',
+        title: 'Interceptor XR',
+        type: 'sports',
+        class: 'A',
+        tier: 4,
+        price: 4700,
+        careerAvailability: 'elite',
+        showroomArt: 'pursuit',
+        badge: 'A4',
+        signatureTrait: 'Late-braking specialist with sharp front bite',
+        shortDescription: 'Purpose-built grand tourer with pro-level precision.',
+        mass: 136,
+        maxForce: 1180,
+        boostMultiplier: 1.58,
+        suspensionStiffness: 40,
+        width: 1.64, height: 0.46, length: 3.8,
+        cabinScale: [0.65, 0.55, 0.35], cabinPos: [0, 0.45, -0.25],
+    },
+    prototype: {
+        id: 'prototype',
+        name: 'Nova Prototype',
+        title: 'Nova Prototype',
+        type: 'f1',
+        class: 'S',
+        tier: 5,
+        price: 6500,
+        careerAvailability: 'finals',
+        showroomArt: 'halo',
+        badge: 'S5',
+        signatureTrait: 'Top-tier aero, razor response, championship speed',
+        shortDescription: 'Final-tier prototype reserved for the biggest nights.',
+        mass: 112,
+        maxForce: 1380,
+        boostMultiplier: 1.72,
+        suspensionStiffness: 52,
+        width: 1.62, height: 0.32, length: 4.15,
+        cabinScale: [0.38, 0.45, 0.24], cabinPos: [0, 0.38, -0.18],
+    },
 };
 
 const WHEEL_RADIUS = 0.4;
@@ -62,11 +172,12 @@ const PLAYER_COLORS = [0x2277ff, 0xff3322]; // blue, red
  * @param {THREE.Scene}   scene
  * @param {number}        playerIndex  0 or 1 (controls colour)
  * @param {CANNON.Vec3}   startPos     spawn position
- * @param {string}        carId        'balanced', 'speedster', or 'heavyweight'
+ * @param {string}        carId
+ * @param {{ color?: number }} options
  * @returns {{ vehicle, chassisBody, chassisMesh, wheelMeshes, update, profile }}
  */
-function createVehicle(world, scene, playerIndex, startPos, startYaw = 0, carId = 'balanced') {
-    const color = PLAYER_COLORS[playerIndex] ?? 0xffffff;
+function createVehicle(world, scene, playerIndex, startPos, startYaw = 0, carId = 'balanced', options = {}) {
+    const color = options.color ?? PLAYER_COLORS[playerIndex] ?? 0xffffff;
     const profile = CAR_PROFILES[carId] || CAR_PROFILES['balanced'];
     const COM_OFFSET_Y = 0.4;
 
@@ -403,10 +514,15 @@ function buildTruckMesh(group, color, profile) {
 function applyControls(vehicleState, controls) {
     const { vehicle, chassisBody, profile } = vehicleState;
 
-    const steerValue =
-        controls.left ? MAX_STEER_ANGLE :
-        controls.right ? -MAX_STEER_ANGLE :
-        0;
+    const steerInput = typeof controls.steer === 'number'
+        ? THREE.MathUtils.clamp(controls.steer, -1, 1)
+        : (controls.left ? 1 : controls.right ? -1 : 0);
+    const throttleInput = typeof controls.throttle === 'number'
+        ? THREE.MathUtils.clamp(controls.throttle, -1, 1)
+        : (controls.forward ? 1 : controls.backward ? -0.6 : 0);
+    const brakeInput = THREE.MathUtils.clamp(controls.brake || 0, 0, 1);
+
+    const steerValue = steerInput * MAX_STEER_ANGLE;
 
     vehicle.setSteeringValue(steerValue, 0);
     vehicle.setSteeringValue(steerValue, 1);
@@ -420,21 +536,23 @@ function applyControls(vehicleState, controls) {
     let engineForce = 0;
     let brakeForce = 0;
 
-    if (controls.forward) {
+    if (throttleInput > 0.05) {
         if (isMovingBackward) {
             brakeForce = MAX_BRAKE_FORCE;
         } else {
-            engineForce = -profile.maxForce * (controls.boost ? profile.boostMultiplier : 1);
+            engineForce = -profile.maxForce * throttleInput * (controls.boost ? profile.boostMultiplier : 1);
         }
-    } else if (controls.backward) {
+    } else if (throttleInput < -0.05) {
         if (isMovingForward) {
             brakeForce = MAX_BRAKE_FORCE;
         } else {
-            engineForce = profile.maxForce * 0.6;
+            engineForce = profile.maxForce * Math.abs(throttleInput);
         }
     } else if (!controls.handbrake) {
         brakeForce = 4;
     }
+
+    brakeForce = Math.max(brakeForce, MAX_BRAKE_FORCE * brakeInput);
 
     // Apply engine force to all 4 wheels (AWD) for better handling, halved to maintain total force limit
     for (let i = 0; i < 4; i++) {
